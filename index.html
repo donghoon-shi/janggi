@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>장기</title>
+<meta name="claude:search" content="한국 장기를 AI와 두는 게임입니다. 나뭇결 장기판과 입체 팔각 기물을 손가락으로 눌러 움직이고, 무르기·힌트·한 수 쉼과 다섯 단계 난이도를 고를 수 있습니다. 어두운 원목 톤 화면에 나무 착수음과 잡기 효과음이 납니다. Janggi, Korean chess.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="장기">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#24201D">
+<link rel="apple-touch-icon" href="assets/icon180.png">
+<link rel="icon" href="assets/icon192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#24201D;--panel:#2F2A26;--line:#3E3630;--ink:#EADFCB;--muted:#B8AC98;--btn:#6B4A31;--btn2:#83593A;--cho:#FF8A78;--han:#93BDFF;--warn:#F3B862;--alert:#FF5D4D;--ok:#7AD9AE}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);height:100%}
+body{font:16px/1.45 -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-user-select:none;user-select:none}
+button,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:560px;margin:0 auto;padding:10px 10px 18px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+h1{margin:0;font-size:24px;line-height:1.05;letter-spacing:.02em}
+h1 small{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:3px}
+.icon-btn{border:0;background:var(--panel);border-radius:12px;min-height:44px;padding:0 14px;font-size:15px;font-weight:700}
+#wrap{position:relative;width:100%;aspect-ratio:704/778}
+#board{width:100%;height:100%;display:block;touch-action:manipulation}
+#status{text-align:center;font-weight:800;font-size:18px;min-height:26px}
+#info{text-align:center;color:var(--muted);font-size:13px;min-height:19px}
+.bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bar button{border:0;background:var(--btn);color:#F8EDDB;border-radius:14px;min-height:50px;font-weight:800;font-size:16px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 0 #3A2718}
+.bar button:active{background:var(--btn2);transform:translateY(1px)}
+.bar button:disabled{opacity:.45}
+.levels{display:flex;gap:6px;justify-content:center}
+.levels button{border:1px solid var(--line);background:var(--panel);border-radius:999px;min-height:38px;min-width:44px;padding:0 12px;font-size:14px;font-weight:700;color:var(--muted)}
+.levels button[aria-pressed=true]{background:#EADFCB;color:#2A201A;border-color:#EADFCB}
+.levels span{align-self:center;color:var(--muted);font-size:14px;margin-right:4px;white-space:nowrap}
+.levels button{white-space:nowrap;flex:1;max-width:64px}
+</style>
+<main>
+  <header>
+    <h1>장기<small id="sub">AI와 한 판</small></h1>
+    <button class="icon-btn" id="openSet" aria-haspopup="dialog">설정</button>
+  </header>
+  <div id="wrap"><canvas id="board" aria-label="장기판"></canvas></div>
+  <div id="status"></div>
+  <div class="levels" id="levels"><span>AI 난이도</span></div>
+  <div class="bar">
+    <button id="bUndo">무르기</button>
+    <button id="bHint">힌트</button>
+    <button id="bPass">한 수 쉼</button>
+    <button id="bNew">새 게임</button>
+  </div>
+  <div id="info"></div>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(10,8,6,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.open{display:flex}
+.card{width:min(560px,100%);background:var(--panel);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+  box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.card h2{margin:0 0 12px;font-size:20px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.row label{color:var(--muted);font-size:15px}
+.row select{background:#3A322C;border:0;border-radius:10px;min-height:44px;padding:0 10px;font-size:16px;max-width:62%}
+.row input[type=checkbox]{width:26px;height:26px;accent-color:#C98A4B}
+.card .go{width:100%;margin-top:14px;border:0;background:var(--btn);color:#F8EDDB;border-radius:14px;min-height:50px;font-size:17px;font-weight:800}
+.card .ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.card p{color:var(--muted);font-size:14px;margin:8px 0 0}
+#over .card{border-radius:22px;margin:auto 14px;text-align:center}
+#over .sheet-in{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+#overMsg{font-size:22px;font-weight:800;margin:6px 0 4px}
+#overSub{color:var(--muted);font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+<div class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="card">
+    <h2 id="setTitle">설정</h2>
+    <div class="row"><label for="selCho">내 상차림(초)</label><select id="selCho"></select></div>
+    <div class="row"><label for="selHan">AI 상차림(한)</label><select id="selHan"></select></div>
+    <div class="row"><label for="selBik">빅장 규칙</label>
+      <select id="selBik"><option value="1">점수 계산 (한 덤 1.5)</option><option value="0">무승부</option></select></div>
+    <div class="row"><label for="chkSound">효과음</label><input type="checkbox" id="chkSound" checked></div>
+    <div class="row"><label for="chkAnim">움직임 효과</label><input type="checkbox" id="chkAnim" checked></div>
+    <p>상차림을 바꾸면 새 게임에 적용됩니다. 아이폰이 무음 모드면 효과음이 나지 않습니다.</p>
+    <div class="two"><button class="go ghost" id="setClose">닫기</button><button class="go" id="setNew">새 게임 시작</button></div>
+  </div>
+</div>
+<div class="sheet" id="over" role="dialog" aria-modal="true" aria-labelledby="overMsg">
+  <div class="sheet-in"><div class="card">
+    <div id="overMsg"></div><div id="overSub"></div>
+    <div class="two"><button class="go ghost" id="overUndo">무르기</button><button class="go" id="overNew">새 게임</button></div>
+  </div></div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+{
+const J = window.Janggi;
+const { PASS, K, G, E, H, C, A, S, sq, COLS, NSQ, MATE } = J;
+const HUMAN = 0, AI = 1;
+const CELL = 74, MARGIN = 56, LW = 704, LH = 778;
+const FORM_KEYS = Object.keys(J.FORMATIONS);
+const STORE = 'janggi-web-v1';
+const $ = id => document.getElementById(id);
+
+// ── 상태 ─────────────────────────────────────────────
+let st = { cho: FORM_KEYS[0], hanChoice: '랜덤', han: FORM_KEYS[0], moves: [], level: 4, bik: true, sound: true, anim: true };
+let pos, hist, selected = null, valid = [], hint = null, thinking = false, hinting = false, over = null, gen = 0;
+let anim = null;   // {m, cap, t0, dur, piece}
+
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {}
+}
+function load(data) {
+  let d = data && data.st;
+  if (!d) { try { d = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { d = null; } }
+  if (d && J.FORMATIONS[d.cho] && J.FORMATIONS[d.han]) st = Object.assign(st, d);
+}
+function rebuild() {
+  J.RULES.bikjangScoring = st.bik;
+  const r = J.replay(st.cho, st.han, st.moves);
+  pos = r.pos; hist = r.hist;
+  selected = null; valid = []; hint = null;
+}
+
+// ── 이미지 ───────────────────────────────────────────
+const IMG = {};
+const names = ['board', 'dot', 'last_from', 'last_to', 'check', 'sel_k', 'sel_b', 'sel_s', 'cap_k', 'cap_b', 'cap_s'];
+for (let p = 1; p < 16; p++) if (p !== 8) names.push('p' + p);
+const imgReady = Promise.all(names.map(n => new Promise(res => {
+  const im = new Image(); im.onload = () => res(); im.onerror = () => res();
+  im.src = 'assets/img/' + n + (n === 'board' ? '.jpg' : '.png'); IMG[n] = im;
+})));
+const sizeClass = t => t === K ? 'k' : (t === G || t === S) ? 's' : 'b';
+
+// ── 그리기 ───────────────────────────────────────────
+const cv = $('board'), ctx = cv.getContext('2d');
+let scale = 1;
+function resize() {
+  const w = $('wrap').clientWidth, dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * LH / LW * dpr);
+  scale = cv.width / LW;
+  draw();
+}
+const ro = new ResizeObserver(resize); ro.observe($('wrap'));
+const xy = s => [MARGIN + (s % COLS) * CELL, MARGIN + Math.floor(s / COLS) * CELL];
+function img(name, x, y) {
+  const im = IMG[name];
+  if (!im || !im.naturalWidth) return;
+  const w = im.naturalWidth / 2, h = im.naturalHeight / 2;
+  ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
+}
+function draw() {
+  if (!pos) return;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  if (IMG.board.naturalWidth) ctx.drawImage(IMG.board, 0, 0, LW, LH);
+  else { ctx.fillStyle = '#D9B57C'; ctx.fillRect(0, 0, LW, LH); }
+  const last = st.moves[st.moves.length - 1];
+  if (last !== undefined && last !== PASS) { img('last_from', ...xy(last >> 7)); img('last_to', ...xy(last & 127)); }
+  const hidden = anim ? (anim.m & 127) : -1;
+  for (const side of [0, 1]) if (pos.inCheck(side) && pos.kings[side] !== hidden) img('check', ...xy(pos.kings[side]));
+  const b = pos.b;
+  for (let s = 0; s < NSQ; s++) {
+    const p = b[s];
+    if (!p || s === hidden) continue;
+    const [x, y] = xy(s);
+    img('p' + p, x, s === selected ? y - 4 : y);
+  }
+  if (selected !== null) { const [x, y] = xy(selected); img('sel_' + sizeClass(b[selected] & 7), x, y - 4); }
+  for (const m of valid) { const t = m & 127; img(b[t] ? 'cap_' + sizeClass(b[t] & 7) : 'dot', ...xy(t)); }
+  if (hint !== null) {
+    if (hint === PASS) {
+      ctx.font = '800 24px -apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#14233B'; ctx.fillText('힌트: 한 수 쉼', LW / 2 + 1, 37); ctx.fillStyle = '#4C8DF0'; ctx.fillText('힌트: 한 수 쉼', LW / 2, 36);
+    } else arrow(...xy(hint >> 7), ...xy(hint & 127));
+  }
+  if (anim) {
+    const k = Math.min(1, (performance.now() - anim.t0) / anim.dur), e = 1 - (1 - k) ** 3;
+    const [xf, yf] = xy(anim.m >> 7), [xt, yt] = xy(anim.m & 127);
+    if (anim.cap) img('p' + anim.cap, xt, yt);
+    const d = Math.hypot(xt - xf, yt - yf), arc = Math.min(12, 4 + d / 40);
+    img('p' + anim.piece, xf + (xt - xf) * e, yf + (yt - yf) * e - arc * Math.sin(Math.PI * k));
+  }
+}
+function arrow(x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  for (const [col, w, off] of [['#14233B', 10, 2], ['#4C8DF0', 7, 0]]) {
+    ctx.save(); ctx.translate(x1 + off, y1 + off); ctx.rotate(a);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L - 22, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L - 26, -13 - w / 4); ctx.lineTo(L - 26, 13 + w / 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ── 소리 ─────────────────────────────────────────────
+const SND = ['move0', 'move1', 'move2', 'move3', 'cap_me1', 'cap_me2', 'cap_me3', 'cap_me4', 'cap_ai_small', 'cap_ai_big',
+  'check', 'check_bell', 'select', 'pass', 'end'];
+let actx = null; const buf = {};
+function unlockAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume().catch(() => {}); return; }
+  try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const o = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = o; s.connect(actx.destination); s.start(0);
+  for (const n of SND) fetch('assets/snd/' + n + '.wav').then(r => r.arrayBuffer())
+    .then(a => new Promise((ok, no) => actx.decodeAudioData(a, ok, no))).then(b => { buf[n] = b; }).catch(() => {});
+}
+function play(name, delay = 0) {
+  if (!st.sound || !actx) return;
+  if (name === 'move') name = 'move' + Math.floor(Math.random() * 4);
+  const b = buf[name]; if (!b) return;
+  const s = actx.createBufferSource(), g = actx.createGain();
+  s.buffer = b; g.gain.value = 0.9; s.connect(g); g.connect(actx.destination);
+  s.start(actx.currentTime + delay);
+}
+addEventListener('pointerdown', unlockAudio, { capture: true });
+
+// ── 상태 문구 ─────────────────────────────────────────
+function status(text, kind = 'muted') { const el = $('status'); el.textContent = text; el.style.color = `var(--${kind === 'muted' ? 'muted' : kind})`; }
+function info(text) { $('info').textContent = text; }
+function busy() { return thinking || !!over || !!anim || pos.side !== HUMAN; }
+function refreshButtons() {
+  $('bUndo').disabled = thinking || !!anim || !st.moves.length;
+  $('bHint').disabled = busy() || hinting;
+  $('bPass').disabled = busy();
+}
+function turnStatus(m) {
+  if (pos.facing()) status('빅장! 피하거나, 한 수 쉬어 ' + (st.bik ? '점수 계산을 받아들이세요' : '무승부를 받아들이세요'), 'warn');
+  else if (pos.inCheck(HUMAN)) status('당신의 차례 — 장군!', 'alert');
+  else status(m === PASS ? 'AI가 한 수 쉬었습니다. 당신의 차례' : '당신의 차례 (초 · 붉은 글자)', 'cho');
+}
+
+// ── 수 두기 ───────────────────────────────────────────
+function apply(m, then) {
+  const fb = pos.facing(), prevPass = st.moves.length && st.moves[st.moves.length - 1] === PASS;
+  const dp = m === PASS && prevPass, mover = pos.side;
+  const cap = pos.make(m);
+  hist.push([pos.key, pos.side, pos.inCheck(pos.side)]);
+  st.moves.push(m); save();
+  selected = null; valid = []; hint = null;
+  const g = gen;
+  const landed = () => {
+    if (g !== gen) return;
+    anim = null;
+    const check = m !== PASS && pos.inCheck(pos.side);
+    if (m === PASS) play('pass');
+    else if (cap) {
+      const tier = { [S]: 1, [G]: 1, [E]: 1, [H]: 2, [A]: 3, [C]: 4 }[cap & 7] || 1;
+      play(mover === HUMAN ? 'cap_me' + tier : (tier >= 3 ? 'cap_ai_big' : 'cap_ai_small'));
+      if (check) play('check_bell', mover === HUMAN ? 0.9 : 0.7);
+    } else play(check ? 'check' : 'move');
+    if (navigator.vibrate && cap) try { navigator.vibrate(18); } catch (e) {}
+    draw();
+    const r = J.gameResult(pos, fb, dp, hist);
+    if (r.over) { finish(r); refreshButtons(); return; }
+    if (pos.side === HUMAN) turnStatus(m);
+    refreshButtons();
+    if (then) then();
+  };
+  if (m === PASS || !st.anim) { landed(); return; }
+  anim = { m, cap, piece: pos.b[m & 127], t0: performance.now(), dur: 150 + Math.min(130, Math.hypot(...[(m >> 7) % COLS - (m & 127) % COLS, Math.floor((m >> 7) / COLS) - Math.floor((m & 127) / COLS)]) * 28) };
+  refreshButtons();
+  const step = () => {
+    if (g !== gen || !anim) return;
+    draw();
+    if (performance.now() - anim.t0 < anim.dur) requestAnimationFrame(step); else landed();
+  };
+  requestAnimationFrame(step);
+}
+function finish(r) {
+  over = r;
+  const win = r.winner === null ? '무승부' : r.winner === HUMAN ? '당신 승리!' : 'AI 승리';
+  status(win + ' — ' + r.msg, r.winner === null ? 'muted' : r.winner === HUMAN ? 'cho' : 'han');
+  setTimeout(() => play('end'), 380);
+  setTimeout(() => { if (over === r) { $('overMsg').textContent = win; $('overSub').textContent = r.msg; $('over').classList.add('open'); } }, 700);
+}
+
+// ── AI (워커) ─────────────────────────────────────────
+let worker = null, reqId = 0; const pending = new Map();
+try {
+  worker = new Worker('worker.js');
+  worker.onmessage = e => { const f = pending.get(e.data.id); pending.delete(e.data.id); if (f) f(e.data.result); };
+  worker.onerror = () => { worker = null; };
+} catch (e) { worker = null; }
+const localEngine = new J.Engine();
+function think(q) {
+  q.cho = st.cho; q.han = st.han; q.moves = st.moves.slice(); q.bik = st.bik;
+  return new Promise(res => {
+    if (worker) { const id = ++reqId; q.id = id; pending.set(id, res); worker.postMessage(q); }
+    else setTimeout(() => {           // 워커를 못 쓰는 환경: 화면에서 직접 계산
+      J.RULES.bikjangScoring = st.bik;
+      const p = J.replay(q.cho, q.han, q.moves).pos;
+      res(q.timeMs ? localEngine.search(p.copy(), q.timeMs, 64, 0) : localEngine.think(p, q.level));
+    }, 30);
+  });
+}
+function aiTurn() {
+  if (over || thinking || pos.side !== AI) return;
+  thinking = true; status('AI 생각 중...', 'han'); refreshButtons();
+  const g = gen;
+  think({ level: st.level }).then(r => {
+    if (g !== gen) return;
+    thinking = false;
+    if (!r) { finish({ over: true, msg: 'AI가 둘 수 없음', winner: HUMAN }); return; }
+    if (!pos.legalMoves().includes(r.move)) { status('AI 오류: 규칙에 맞지 않는 수', 'alert'); return; }
+    apply(r.move);
+    const sc = r.score / 100;
+    const judge = Math.abs(r.score) > MATE - 1000 ? (r.score > 0 ? 'AI가 외통수를 봤습니다' : 'AI가 외통을 피할 수 없다고 봅니다')
+      : `AI 형세 판단 ${sc >= 0 ? '+' : ''}${sc.toFixed(1)} (${sc > 0.3 ? 'AI 유리' : sc < -0.3 ? '당신 유리' : '비슷함'})`;
+    info(`${judge} · ${r.depth}수 앞까지 · ${r.nodes.toLocaleString()}국면`);
+  });
+}
+
+// ── 조작 ─────────────────────────────────────────────
+cv.addEventListener('pointerdown', ev => {
+  if (busy()) return;
+  const rect = cv.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * LW / rect.width, y = (ev.clientY - rect.top) * LH / rect.height;
+  const c = Math.round((x - MARGIN) / CELL), r = Math.round((y - MARGIN) / CELL);
+  if (r < 0 || r > 9 || c < 0 || c > 8) return;
+  const s = sq(r, c), p = pos.b[s];
+  if (selected !== null) {
+    const m = (selected << 7) | s;
+    if (valid.includes(m)) { apply(m, () => setTimeout(aiTurn, 30)); return; }
+  }
+  if (p && (p >> 3) === HUMAN && s !== selected) {
+    selected = s; valid = pos.legalMoves(false).filter(m => (m >> 7) === s); play('select');
+  } else { selected = null; valid = []; }
+  draw();
+});
+$('bPass').onclick = () => {
+  if (busy()) return;
+  if (pos.inCheck(HUMAN)) { status('장군을 받은 상태에서는 쉴 수 없습니다', 'alert'); return; }
+  apply(PASS, () => setTimeout(aiTurn, 30));
+};
+$('bUndo').onclick = undo; $('overUndo').onclick = () => { $('over').classList.remove('open'); undo(); };
+function undo() {
+  if (thinking || anim || !st.moves.length) return;
+  gen++; over = null;
+  // 마지막으로 내가 둔 수 직전까지 되돌림
+  let n = st.moves.length;
+  const sideOf = i => i % 2;                       // 초가 먼저 두므로 짝수 번째 수 = 초
+  while (n > 0 && sideOf(n - 1) !== HUMAN) n--;
+  if (n > 0) n--;
+  st.moves = st.moves.slice(0, n); save(); rebuild();
+  status('한 수 물렀습니다. 당신의 차례', 'cho'); info(''); draw(); refreshButtons();
+}
+$('bHint').onclick = () => {
+  if (busy() || hinting) return;
+  hinting = true; refreshButtons(); status('힌트 찾는 중...', 'han');
+  const g = gen;
+  think({ timeMs: 1500 }).then(r => {
+    hinting = false;
+    if (g !== gen || !r || over) { refreshButtons(); return; }
+    hint = r.move; const sc = r.score / 100;
+    status(`힌트: 파란 화살표 (형세 ${sc >= 0 ? '+' : ''}${sc.toFixed(1)})`, 'han'); draw(); refreshButtons();
+  });
+};
+function newGame() {
+  gen++; over = null; thinking = false; hinting = false; anim = null;
+  st.han = st.hanChoice === '랜덤' ? FORM_KEYS[Math.floor(Math.random() * FORM_KEYS.length)] : st.hanChoice;
+  st.moves = []; save(); rebuild();
+  $('over').classList.remove('open');
+  status('당신의 차례 (초 · 붉은 글자)', 'cho'); info('AI 상차림: ' + st.han); draw(); refreshButtons();
+}
+$('bNew').onclick = newGame; $('overNew').onclick = newGame;
+
+// 난이도
+const LV = $('levels');
+for (let i = 1; i <= 5; i++) {
+  const b = document.createElement('button'); b.textContent = String(i); b.setAttribute('aria-label', i + '단계'); b.id = 'lv' + i;
+  b.onclick = () => { st.level = i; save(); syncLevels(); };
+  LV.appendChild(b);
+}
+function syncLevels() { for (let i = 1; i <= 5; i++) $('lv' + i).setAttribute('aria-pressed', String(st.level === i)); }
+
+// 설정
+const opt = (sel, vals) => { sel.innerHTML = ''; for (const v of vals) { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); } };
+opt($('selCho'), FORM_KEYS); opt($('selHan'), ['랜덤', ...FORM_KEYS]);
+$('openSet').onclick = () => {
+  $('selCho').value = st.cho; $('selHan').value = st.hanChoice; $('selBik').value = st.bik ? '1' : '0';
+  $('chkSound').checked = st.sound; $('chkAnim').checked = st.anim; $('settings').classList.add('open');
+};
+const readSettings = () => {
+  st.bik = $('selBik').value === '1'; J.RULES.bikjangScoring = st.bik;
+  st.sound = $('chkSound').checked; st.anim = $('chkAnim').checked; save();
+};
+$('setClose').onclick = () => { readSettings(); $('settings').classList.remove('open'); };
+$('setNew').onclick = () => {
+  readSettings(); st.cho = $('selCho').value; st.hanChoice = $('selHan').value;
+  $('settings').classList.remove('open'); newGame();
+};
+$('settings').addEventListener('click', e => { if (e.target === $('settings')) $('setClose').onclick(); });
+
+// ── 시작 ─────────────────────────────────────────────
+function start(data) {
+  load(data);
+  rebuild(); syncLevels();
+  window.claude?.hot?.snapshot?.(() => ({ st }));
+  const last = st.moves[st.moves.length - 1];
+  if (st.moves.length) {
+    const r = J.gameResult(pos, false, false, hist);
+    if (r.over) { over = r; status(r.msg, 'muted'); }
+    else if (pos.side === HUMAN) turnStatus(last);
+  } else status('당신의 차례 (초 · 붉은 글자)', 'cho');
+  info('AI 상차림: ' + st.han);
+  imgReady.then(draw); resize(); refreshButtons();
+  if (!over && pos.side === AI) setTimeout(aiTurn, 300);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
